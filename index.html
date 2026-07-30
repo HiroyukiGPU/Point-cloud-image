@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Portfolio Point Cloud</title>
+  <style>
+    html,
+    body {
+      margin: 0;
+      background: #050505;
+      color: #ffffff;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    body {
+      overflow-x: hidden;
+    }
+
+    .sample-section {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 48px 24px;
+      box-sizing: border-box;
+      background: #050505;
+    }
+
+    .hero-section {
+      position: relative;
+      overflow: hidden;
+    }
+
+    #heroPointCanvas {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .sample-section-inner {
+      width: min(920px, 100%);
+    }
+
+    .hero-inner {
+      position: relative;
+      z-index: 2;
+      width: min(1120px, 100%);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(280px, 440px);
+      align-items: center;
+      gap: clamp(28px, 6vw, 80px);
+    }
+
+    .hero-text {
+      min-width: 0;
+    }
+
+    .hero-point-target {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      width: min(100%, 440px);
+      justify-self: center;
+      pointer-events: none;
+    }
+
+    .hero-point-target::before {
+      content: "";
+      position: absolute;
+      inset: 8%;
+      border-radius: 999px;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.16), transparent 68%);
+      opacity: 0;
+      transform: scale(0.76);
+      animation: heroGlowAppear 1.4s ease 0.2s forwards;
+    }
+
+    @keyframes heroWrapAppear {
+      0% {
+        opacity: 0;
+        transform: translateX(36px) scale(0.96);
+      }
+
+      100% {
+        opacity: 1;
+        transform: translateX(0) scale(1);
+      }
+    }
+
+    @keyframes heroGlowAppear {
+      0% {
+        opacity: 0;
+        transform: scale(0.76);
+      }
+
+      100% {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+
+    @media (max-width: 760px) {
+      .hero-inner {
+        grid-template-columns: 1fr;
+      }
+
+      .hero-point-target {
+        max-width: 360px;
+      }
+    }
+
+    .sample-kicker {
+      color: rgba(255, 255, 255, 0.5);
+      font-size: 14px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin-bottom: 16px;
+    }
+
+    .sample-title {
+      font-size: clamp(42px, 8vw, 104px);
+      line-height: 0.95;
+      letter-spacing: -0.06em;
+      margin: 0;
+      font-weight: 700;
+    }
+
+    .sample-text {
+      margin-top: 24px;
+      max-width: 560px;
+      color: rgba(255, 255, 255, 0.64);
+      font-size: 16px;
+      line-height: 1.9;
+    }
+
+    .point-cloud-section {
+      position: relative;
+      height: 430vh;
+      background: #050505;
+    }
+
+    .point-cloud-sticky {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 76% 68%, rgba(255, 255, 255, 0.1), transparent 28%),
+        radial-gradient(circle at 20% 22%, rgba(255, 255, 255, 0.06), transparent 24%),
+        #050505;
+    }
+
+    .point-cloud-layer {
+      position: absolute;
+      inset: 0;
+      will-change: transform;
+    }
+
+    #pointCloudCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .point-cloud-copy {
+      position: absolute;
+      left: max(24px, 7vw);
+      bottom: 11vh;
+      z-index: 2;
+      width: min(520px, calc(100% - 48px));
+      transform: translateY(var(--copy-y, 24px));
+      opacity: var(--copy-opacity, 0);
+      transition:
+        opacity 120ms linear,
+        transform 120ms linear;
+      pointer-events: none;
+    }
+
+    .point-cloud-copy h2 {
+      margin: 0 0 18px;
+      font-size: clamp(34px, 6vw, 78px);
+      line-height: 0.95;
+      letter-spacing: -0.06em;
+      font-weight: 700;
+    }
+
+    .point-cloud-copy p {
+      margin: 0;
+      color: rgba(255, 255, 255, 0.68);
+      font-size: 15px;
+      line-height: 1.9;
+    }
+
+    .point-cloud-grid {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.12;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+      background-size: 48px 48px;
+      mask-image: radial-gradient(circle at center, #000 0%, transparent 74%);
+    }
+
+    .file-loader {
+      position: fixed;
+      left: 16px;
+      bottom: 16px;
+      z-index: 20;
+      color: #ffffff;
+      background: rgba(0, 0, 0, 0.58);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 13px;
+      line-height: 1.7;
+      backdrop-filter: blur(10px);
+      user-select: none;
+    }
+
+    .file-loader label {
+      display: inline-block;
+      margin-top: 8px;
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 8px;
+      padding: 6px 10px;
+      cursor: pointer;
+      font-size: 12px;
+    }
+
+    .file-loader input {
+      display: none;
+    }
+
+    .error {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 30;
+      color: #ffffff;
+      background: #050505;
+      padding: 24px;
+      text-align: center;
+      line-height: 1.8;
+    }
+
+    .error.show {
+      display: flex;
+    }
+
+    .error-inner {
+      max-width: 560px;
+    }
+
+    code {
+      background: rgba(255, 255, 255, 0.1);
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+  </style>
+</head>
+
+<body>
+  <section class="sample-section hero-section" id="heroSection">
+    <canvas id="heroPointCanvas"></canvas>
+
+    <div class="hero-inner">
+      <div class="hero-text">
+        <div class="sample-kicker">Portfolio</div>
+        <h1 class="sample-title">HiroyukiGPU</h1>
+        <p class="sample-text">
+          サイトを開くと、画面全体から点が飛んできて、右側に点群データとして出現します。下へスクロールすると、画面外から点が飛んできて点群データになります。
+        </p>
+      </div>
+
+      <div class="hero-point-target" id="heroPointTarget"></div>
+    </div>
+  </section>
+
+  <section class="point-cloud-section" id="pointCloudSection">
+    <div class="point-cloud-sticky">
+      <div class="point-cloud-grid"></div>
+
+      <div class="point-cloud-layer">
+        <canvas id="pointCloudCanvas"></canvas>
+      </div>
+
+      <div class="point-cloud-copy" id="pointCloudCopy">
+        <h2>Point Cloud</h2>
+        <p>
+          点が画面外から集まり、ひとつの点群として形になります。上から下でも下から上でも、点が飛んで集まり、離れる動きが自然に見えるようにしています。セクションを高速で通り過ぎた場合も、戻ったときに前回の完成状態を引きずらないようにしています。
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sample-section">
+    <div class="sample-section-inner">
+      <div class="sample-kicker">Next Section</div>
+      <h2 class="sample-title">Projects</h2>
+      <p class="sample-text">
+        この下にプロジェクト一覧や自己紹介を続けて配置できます。
+      </p>
+    </div>
+  </section>
+
+  <div class="file-loader">
+    <div id="status">loading...</div>
+    <label>
+      JSONを選択
+      <input id="fileInput" type="file" accept=".json,application/json">
+    </label>
+  </div>
+
+  <div id="error" class="error">
+    <div class="error-inner">
+      <div>points.json を読み込めませんでした。</div>
+      <div>同じフォルダに <code>points.json</code> を置いて、次のようにローカルサーバーで開いてください。</div>
+      <div><code>python3 -m http.server 8000</code></div>
+      <div>そのあと <code>http://localhost:8000/point_cloud_scroll_direction_fixed.html</code> を開いてください。</div>
+    </div>
+  </div>
+
+  <script>
+    class ColorValue {
+      constructor(r, g, b) {
+        this.r = r;
+        this.g = g;
+        this.b = b;
+        this.css = `rgb(${r},${g},${b})`;
+      }
+    }
+
+    class FlyPoint {
+      constructor(x, y, size, color, alpha, screenWidth, screenHeight) {
+        this.baseX = x;
+        this.baseY = y;
+        this.size = size;
+        this.color = color;
+        this.alpha = alpha;
+        this.seed = Math.random() * Math.PI * 2;
+        this.inDelay = Math.random() * 0.18;
+        this.outDelay = Math.random() * 0.055;
+
+        const side = Math.random();
+
+        if (side < 0.45) {
+          this.spawnX = screenWidth + 80 + Math.random() * 420;
+          this.spawnY = screenHeight + 80 + Math.random() * 260;
+        } else if (side < 0.7) {
+          this.spawnX = screenWidth + 80 + Math.random() * 360;
+          this.spawnY = Math.random() * screenHeight;
+        } else if (side < 0.9) {
+          this.spawnX = Math.random() * screenWidth;
+          this.spawnY = screenHeight + 80 + Math.random() * 320;
+        } else {
+          this.spawnX = -120 - Math.random() * 280;
+          this.spawnY = screenHeight + 80 + Math.random() * 280;
+        }
+
+        this.exitX = -160 - Math.random() * 460;
+        this.exitY = -160 - Math.random() * 340;
+
+        if (Math.random() < 0.35) {
+          this.exitX = screenWidth + 160 + Math.random() * 360;
+          this.exitY = -160 - Math.random() * 260;
+        }
+      }
+
+      draw(ctx, progress, time) {
+        const inT = clamp((progress - 0.04 - this.inDelay) / 0.34, 0, 1);
+        const outT = clamp((progress - 0.60 - this.outDelay) / 0.30, 0, 1);
+
+        if (inT <= 0 && outT <= 0) {
+          return;
+        }
+
+        if (outT >= 1) {
+          return;
+        }
+
+        const inEase = easeOutBack(inT);
+        const outEase = easeInCubic(outT);
+
+        let x = lerp(this.spawnX, this.baseX, inEase);
+        let y = lerp(this.spawnY, this.baseY, inEase);
+
+        const swirlPower = (1 - inT) * inT * 160;
+        x += Math.cos(this.seed + inT * Math.PI * 3.5 + time * 0.0012) * swirlPower;
+        y += Math.sin(this.seed + inT * Math.PI * 3.5 + time * 0.0012) * swirlPower;
+
+        if (outT > 0) {
+          const curve = Math.sin(outT * Math.PI) * 90;
+          x = lerp(this.baseX, this.exitX, outEase) + Math.cos(this.seed) * curve;
+          y = lerp(this.baseY, this.exitY, outEase) + Math.sin(this.seed) * curve;
+        }
+
+        const speedSize = 0.55 + 0.45 * Math.min(inT, 1 - outT);
+        const size = this.size * Math.max(0.35, speedSize);
+
+        ctx.globalAlpha = this.alpha;
+        ctx.fillStyle = this.color.css;
+        ctx.beginPath();
+        ctx.arc(x, y, Math.max(1, size), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    class HeroPoint {
+      constructor(x, y, size, color, alpha, width, height) {
+        this.baseX = x;
+        this.baseY = y;
+        this.size = size;
+        this.color = color;
+        this.alpha = alpha;
+        this.delay = Math.random() * 0.35;
+        this.seed = Math.random() * Math.PI * 2;
+
+        const side = Math.random();
+
+        if (side < 0.25) {
+          this.spawnX = -120 - Math.random() * width * 0.45;
+          this.spawnY = Math.random() * height;
+        } else if (side < 0.5) {
+          this.spawnX = width + 120 + Math.random() * width * 0.45;
+          this.spawnY = Math.random() * height;
+        } else if (side < 0.75) {
+          this.spawnX = Math.random() * width;
+          this.spawnY = -120 - Math.random() * height * 0.45;
+        } else {
+          this.spawnX = Math.random() * width;
+          this.spawnY = height + 120 + Math.random() * height * 0.45;
+        }
+      }
+
+      draw(ctx, progress, time) {
+        const t = clamp((progress - this.delay) / 0.78, 0, 1);
+        const e = easeOutBack(t);
+
+        if (t <= 0) {
+          return;
+        }
+
+        const swirl = (1 - t) * t * 70;
+        const x = lerp(this.spawnX, this.baseX, e) + Math.cos(this.seed + time * 0.002) * swirl;
+        const y = lerp(this.spawnY, this.baseY, e) + Math.sin(this.seed + time * 0.002) * swirl;
+        const size = this.size * (0.35 + 0.65 * t);
+
+        ctx.globalAlpha = this.alpha;
+        ctx.fillStyle = this.color.css;
+        ctx.beginPath();
+        ctx.arc(x, y, Math.max(1, size), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    const heroSection = document.getElementById("heroSection");
+    const heroTarget = document.getElementById("heroPointTarget");
+    const section = document.getElementById("pointCloudSection");
+    const copy = document.getElementById("pointCloudCopy");
+    const mainCanvas = document.getElementById("pointCloudCanvas");
+    const mainCtx = mainCanvas.getContext("2d");
+    const heroCanvas = document.getElementById("heroPointCanvas");
+    const heroCtx = heroCanvas.getContext("2d");
+    const statusEl = document.getElementById("status");
+    const errorEl = document.getElementById("error");
+    const fileInput = document.getElementById("fileInput");
+
+    let rawData = null;
+    let mainPoints = [];
+    let heroPoints = [];
+    let screenWidth = window.innerWidth;
+    let screenHeight = window.innerHeight;
+    let heroWidth = window.innerWidth;
+    let heroHeight = window.innerHeight;
+    let targetScrollProgress = 0;
+    let visualScrollProgress = 0;
+    let sectionInView = false;
+    let lastScrollY = window.scrollY;
+    let scrollDirection = "down";
+    let startTime = performance.now();
+
+    const scrollCatchUp = 0.11;
+    const maxScrollStep = 0.0085;
+    const background = "#050505";
+
+    function clamp(v, min, max) {
+      return Math.max(min, Math.min(max, v));
+    }
+
+    function lerp(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    function easeOutBack(t) {
+      const c1 = 1.70158;
+      const c3 = c1 + 1;
+      return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+    }
+
+    function easeInCubic(t) {
+      return t * t * t;
+    }
+
+    function smoothstep(edge0, edge1, x) {
+      const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
+      return t * t * (3 - 2 * t);
+    }
+
+    function resetMainPointSeeds() {
+      if (!rawData) {
+        return;
+      }
+
+      mainPoints = buildFlyPoints(rawData, screenWidth, screenHeight);
+    }
+
+    function updateScrollProgress() {
+      const currentScrollY = window.scrollY;
+
+      if (Math.abs(currentScrollY - lastScrollY) > 0.5) {
+        scrollDirection = currentScrollY > lastScrollY ? "down" : "up";
+      }
+
+      lastScrollY = currentScrollY;
+
+      const rect = section.getBoundingClientRect();
+      const maxMove = section.offsetHeight - window.innerHeight;
+      const rawProgress = clamp(-rect.top / Math.max(1, maxMove), 0, 1);
+      const currentlyInView = rect.bottom > 0 && rect.top < window.innerHeight;
+
+      targetScrollProgress = rawProgress;
+
+      if (!currentlyInView) {
+        if (rect.top >= window.innerHeight) {
+          targetScrollProgress = 0;
+          visualScrollProgress = 0;
+          resetMainPointSeeds();
+        } else if (rect.bottom <= 0) {
+          targetScrollProgress = 1;
+          visualScrollProgress = 1;
+          resetMainPointSeeds();
+        }
+      }
+
+      if (currentlyInView && !sectionInView) {
+        if (scrollDirection === "down" && rect.top > 0) {
+          visualScrollProgress = 0;
+          targetScrollProgress = 0;
+          resetMainPointSeeds();
+        }
+
+        if (scrollDirection === "up" && rect.bottom < window.innerHeight) {
+          visualScrollProgress = 1;
+          targetScrollProgress = 1;
+          resetMainPointSeeds();
+        }
+      }
+
+      sectionInView = currentlyInView;
+    }
+
+    function updateVisualProgress() {
+      if (!sectionInView) {
+        return;
+      }
+
+      const diff = targetScrollProgress - visualScrollProgress;
+      const easedStep = diff * scrollCatchUp;
+      const step = clamp(easedStep, -maxScrollStep, maxScrollStep);
+
+      visualScrollProgress += step;
+
+      if (Math.abs(diff) < 0.0008) {
+        visualScrollProgress = targetScrollProgress;
+      }
+    }
+
+    function updateCopyProgress() {
+      const copyIn = smoothstep(0.24, 0.42, visualScrollProgress);
+      const copyOut = 1 - smoothstep(0.58, 0.82, visualScrollProgress);
+      const copyVisible = copyIn * copyOut;
+
+      copy.style.setProperty("--copy-opacity", copyVisible.toFixed(3));
+      copy.style.setProperty("--copy-y", `${(24 * (1 - copyVisible)).toFixed(2)}px`);
+    }
+
+    function resizeCanvas() {
+      const dpr = window.devicePixelRatio || 1;
+
+      screenWidth = window.innerWidth;
+      screenHeight = window.innerHeight;
+
+      mainCanvas.width = Math.floor(screenWidth * dpr);
+      mainCanvas.height = Math.floor(screenHeight * dpr);
+      mainCanvas.style.width = `${screenWidth}px`;
+      mainCanvas.style.height = `${screenHeight}px`;
+      mainCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const heroSectionRect = heroSection.getBoundingClientRect();
+      heroWidth = Math.max(1, heroSectionRect.width);
+      heroHeight = Math.max(1, heroSectionRect.height);
+
+      heroCanvas.width = Math.floor(heroWidth * dpr);
+      heroCanvas.height = Math.floor(heroHeight * dpr);
+      heroCanvas.style.width = `${heroWidth}px`;
+      heroCanvas.style.height = `${heroHeight}px`;
+      heroCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      if (rawData) {
+        mainPoints = buildFlyPoints(rawData, screenWidth, screenHeight);
+        heroPoints = buildHeroPoints(rawData, heroWidth, heroHeight);
+      }
+
+      updateScrollProgress();
+    }
+
+    function clampColor(v) {
+      return Math.max(0, Math.min(255, Math.round(Number(v))));
+    }
+
+    function parseColor(colorText) {
+      if (!colorText) {
+        return new ColorValue(255, 255, 255);
+      }
+
+      if (Array.isArray(colorText)) {
+        return new ColorValue(
+          clampColor(colorText[0] ?? 255),
+          clampColor(colorText[1] ?? 255),
+          clampColor(colorText[2] ?? 255)
+        );
+      }
+
+      if (typeof colorText === "object") {
+        return new ColorValue(
+          clampColor(colorText.r ?? 255),
+          clampColor(colorText.g ?? 255),
+          clampColor(colorText.b ?? 255)
+        );
+      }
+
+      const text = String(colorText).trim();
+
+      if (text.startsWith("#")) {
+        let hex = text.slice(1);
+
+        if (hex.length === 3) {
+          hex = hex.split("").map((c) => c + c).join("");
+        }
+
+        if (hex.length >= 6) {
+          return new ColorValue(
+            parseInt(hex.slice(0, 2), 16),
+            parseInt(hex.slice(2, 4), 16),
+            parseInt(hex.slice(4, 6), 16)
+          );
+        }
+      }
+
+      const nums = text.match(/[-+]?\d*\.?\d+/g);
+
+      if (nums && nums.length >= 3) {
+        return new ColorValue(clampColor(nums[0]), clampColor(nums[1]), clampColor(nums[2]));
+      }
+
+      return new ColorValue(255, 255, 255);
+    }
+
+    function normalizeData(data) {
+      if (Array.isArray(data)) {
+        let maxX = 1;
+        let maxY = 1;
+
+        for (const p of data) {
+          const x = Number(p.x ?? p[0] ?? 0);
+          const y = Number(p.y ?? p[1] ?? 0);
+          maxX = Math.max(maxX, x);
+          maxY = Math.max(maxY, y);
+        }
+
+        return {
+          width: maxX,
+          height: maxY,
+          points: data.map((p) => {
+            if (Array.isArray(p)) {
+              return {
+                x: p[0],
+                y: p[1],
+                color: p[2] ?? "rgb(255,255,255)",
+                size: p[3] ?? 2,
+                alpha: p[4] ?? 1
+              };
+            }
+
+            return p;
+          })
+        };
+      }
+
+      return data;
+    }
+
+    function getScaledPointData(sourceData, canvasWidth, canvasHeight, maxScale, targetRect = null) {
+      const data = normalizeData(sourceData);
+      const imageWidth = Number(data.width || 1);
+      const imageHeight = Number(data.height || 1);
+
+      let targetWidth = canvasWidth;
+      let targetHeight = canvasHeight;
+      let targetLeft = 0;
+      let targetTop = 0;
+
+      if (targetRect) {
+        targetWidth = targetRect.width;
+        targetHeight = targetRect.height;
+        targetLeft = targetRect.left;
+        targetTop = targetRect.top;
+      }
+
+      const margin = Math.min(targetWidth, targetHeight) * 0.18;
+
+      const scale = Math.min(
+        (targetWidth - margin) / imageWidth,
+        (targetHeight - margin) / imageHeight,
+        maxScale
+      );
+
+      const offsetX = targetLeft + (targetWidth - imageWidth * scale) / 2;
+      const offsetY = targetTop + (targetHeight - imageHeight * scale) / 2;
+
+      return data.points.map((p) => {
+        return {
+          x: Number(p.x) * scale + offsetX,
+          y: Number(p.y) * scale + offsetY,
+          size: Number(p.size ?? 2) * scale,
+          color: parseColor(p.color),
+          alpha: Number(p.alpha ?? 1)
+        };
+      });
+    }
+
+    function buildFlyPoints(sourceData, width, height) {
+      return getScaledPointData(sourceData, width, height, 1.4).map((p) => {
+        return new FlyPoint(p.x, p.y, p.size, p.color, p.alpha, width, height);
+      });
+    }
+
+    function getHeroTargetRect() {
+      const sectionRect = heroSection.getBoundingClientRect();
+      const targetRect = heroTarget.getBoundingClientRect();
+
+      return {
+        left: targetRect.left - sectionRect.left,
+        top: targetRect.top - sectionRect.top,
+        width: targetRect.width,
+        height: targetRect.height
+      };
+    }
+
+    function buildHeroPoints(sourceData, width, height) {
+      const targetRect = getHeroTargetRect();
+
+      return getScaledPointData(sourceData, width, height, 1.25, targetRect).map((p) => {
+        return new HeroPoint(p.x, p.y, p.size, p.color, p.alpha, width, height);
+      });
+    }
+
+    function setData(data) {
+      rawData = data;
+      mainPoints = buildFlyPoints(data, screenWidth, screenHeight);
+      heroPoints = buildHeroPoints(data, heroWidth, heroHeight);
+      startTime = performance.now();
+      errorEl.classList.remove("show");
+      statusEl.textContent = `points: ${mainPoints.length}`;
+    }
+
+    async function loadJson() {
+      try {
+        const res = await fetch("points.json", { cache: "no-store" });
+
+        if (!res.ok) {
+          throw new Error("failed");
+        }
+
+        const data = await res.json();
+        setData(data);
+      } catch (error) {
+        errorEl.classList.add("show");
+      }
+    }
+
+    function animate(time) {
+      updateVisualProgress();
+      updateCopyProgress();
+
+      mainCtx.fillStyle = background;
+      mainCtx.fillRect(0, 0, screenWidth, screenHeight);
+
+      heroCtx.clearRect(0, 0, heroWidth, heroHeight);
+
+      const heroProgress = clamp((time - startTime) / 1800, 0, 1);
+
+      for (const point of heroPoints) {
+        point.draw(heroCtx, heroProgress, time);
+      }
+
+      for (const point of mainPoints) {
+        point.draw(mainCtx, visualScrollProgress, time);
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    window.addEventListener("scroll", () => {
+      updateScrollProgress();
+    }, { passive: true });
+
+    window.addEventListener("resize", () => {
+      resizeCanvas();
+    });
+
+    fileInput.addEventListener("change", async (event) => {
+      const file = event.target.files[0];
+
+      if (!file) {
+        return;
+      }
+
+      const text = await file.text();
+      const data = JSON.parse(text);
+      setData(data);
+    });
+
+    resizeCanvas();
+    loadJson();
+    requestAnimationFrame(animate);
+  </script>
+</body>
+
+</html>
